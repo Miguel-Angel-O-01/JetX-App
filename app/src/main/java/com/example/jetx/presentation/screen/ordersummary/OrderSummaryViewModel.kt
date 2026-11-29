@@ -9,6 +9,7 @@ import com.example.jetx.presentation.components.booking.FlightModality
 import com.example.jetx.presentation.components.booking.JetTierOption
 import com.example.jetx.presentation.screen.booking.Airport
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +17,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.*
 
@@ -94,9 +98,30 @@ class OrderSummaryViewModel(
                 _uiState.update {
                     it.copy(paymentStepText = "Emitiendo boleto aéreo VIP...")
                 }
-                delay(700)
 
                 val bookingRef = "JTX-${UUID.randomUUID().toString().take(6).uppercase()}"
+                val currentUserEmail = SupabaseClientProvider.client.auth.currentUserOrNull()?.email
+                val recipientEmail = snapshot.passengerEmail.ifBlank { currentUserEmail.orEmpty().ifBlank { "miguelw2116@outlook.com" } }
+                val formattedTotal = String.format(Locale.US, "%,.2f", snapshot.totalPriceUsd)
+
+                runCatching {
+                    SupabaseClientProvider.client.functions.invoke(
+                        function = "send-flight-ticket",
+                        body = buildJsonObject {
+                            put("passengerEmail", recipientEmail)
+                            put("bookingRef", bookingRef)
+                            put("originIcao", snapshot.origin.icaoCode)
+                            put("destinationIcao", snapshot.destination.icaoCode)
+                            put("aircraftModel", snapshot.selectedTier.tierName)
+                            put("passengers", snapshot.passengers)
+                            put("totalPriceUsd", formattedTotal)
+                        }
+                    )
+                }.onFailure { err ->
+                    err.printStackTrace()
+                }
+
+                delay(500)
 
                 _uiState.update {
                     it.copy(
