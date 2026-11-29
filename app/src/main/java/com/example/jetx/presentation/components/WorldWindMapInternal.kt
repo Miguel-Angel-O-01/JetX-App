@@ -5,13 +5,18 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.util.Log
 import android.view.MotionEvent
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import earth.worldwind.WorldWindow
 import earth.worldwind.geom.Offset
@@ -38,20 +43,50 @@ fun WorldWindMapInternal(
     outsideTempCelsius: Double,
     backgroundFlights: List<com.example.jetx.presentation.screen.booking.FlightRoute> = emptyList(),
     onFlightTapped: (String) -> Unit = {},
+    onMapError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val stlRenderer = androidx.compose.runtime.remember(context) {
-        com.example.jetx.util.StlRenderer(context, com.example.jetx.R.raw.jetx3d)
+    val context = LocalContext.current
+
+    Log.d("JetXWorldWind", "WorldWindMapInternal composable invoked")
+
+    val stlRenderer = remember(context) {
+        try {
+            com.example.jetx.util.StlRenderer(context, com.example.jetx.R.raw.jetx3d)
+        } catch (e: Throwable) {
+            Log.e("JetXWorldWind", "STL RENDERER INIT EXCEPTION", e)
+            null
+        }
     }
 
-    // Pre-renderizamos los modelos 3D sólidos para optimización
-    val activeJetBitmap = androidx.compose.runtime.remember(stlRenderer) {
-        stlRenderer.renderToBitmap(size = 200, yawDeg = 0f, yawOffsetDeg = 0f, pitchDeg = 0f)
+    // Pre-renderizamos los modelos 3D sólidos del jet
+    val activeJetBitmap = remember(stlRenderer) {
+        try {
+            val bmp = stlRenderer?.renderToBitmap(size = 200, yawDeg = 0f, yawOffsetDeg = 0f, pitchDeg = 0f)
+            if (bmp != null && bmp.width > 0 && bmp.height > 0) bmp else createFallbackJetBitmap(200)
+        } catch (e: Throwable) {
+            Log.e("JetXWorldWind", "ACTIVE JET BITMAP EXCEPTION", e)
+            createFallbackJetBitmap(200)
+        }
     }
-    
-    val staticJetBitmap = androidx.compose.runtime.remember(stlRenderer) {
-        stlRenderer.renderToBitmap(size = 140, yawDeg = 0f, yawOffsetDeg = 0f, pitchDeg = 0f)
+
+    val staticJetBitmap = remember(stlRenderer) {
+        try {
+            val bmp = stlRenderer?.renderToBitmap(size = 140, yawDeg = 0f, yawOffsetDeg = 0f, pitchDeg = 0f)
+            if (bmp != null && bmp.width > 0 && bmp.height > 0) bmp else createFallbackJetBitmap(140)
+        } catch (e: Throwable) {
+            Log.e("JetXWorldWind", "STATIC JET BITMAP EXCEPTION", e)
+            createFallbackJetBitmap(140)
+        }
+    }
+
+    // Cache de Bitmaps para evitar fugas de memoria OOM
+    val badgeCache = remember { BadgeBitmapCache() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            badgeCache.clear()
+        }
     }
 
     // 1. Cálculos de distancia y tiempo
@@ -70,195 +105,238 @@ fun WorldWindMapInternal(
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                WorldWindow(context).apply {
-                    engine.layers.addLayer(earth.worldwind.layer.BackgroundLayer())
-                    engine.layers.addLayer(earth.worldwind.layer.BlueMarbleLayer())
+            factory = { ctx ->
+                try {
+                    Log.d("JetXWorldWind", "Executing WorldWindow factory...")
+                    WorldWindow(ctx).apply {
+                        engine.layers.addLayer(earth.worldwind.layer.BackgroundLayer())
+                        engine.layers.addLayer(earth.worldwind.layer.BlueMarbleLayer())
+                        engine.layers.addLayer(earth.worldwind.layer.atmosphere.AtmosphereLayer())
 
-                    // Capa de Atmósfera (Día/Noche automático)
-                    engine.layers.addLayer(earth.worldwind.layer.atmosphere.AtmosphereLayer())
+                        val routeLayer = RenderableLayer("RouteLayer")
+                        val badgeLayer = RenderableLayer("Badge3DLayer")
+                        engine.layers.addLayer(routeLayer)
+                        engine.layers.addLayer(badgeLayer)
 
-                    val routeLayer = RenderableLayer("RouteLayer")
-                    val badgeLayer = RenderableLayer("Badge3DLayer")
-                    engine.layers.addLayer(routeLayer)
-                    engine.layers.addLayer(badgeLayer)
+                        val centerLat = (originLat + destLat) / 2
+                        val centerLon = (originLon + destLon) / 2
+                        engine.camera.set(
+                            earth.worldwind.geom.Angle.fromDegrees(centerLat),
+                            earth.worldwind.geom.Angle.fromDegrees(centerLon),
+                            17_500_000.0,
+                            earth.worldwind.geom.AltitudeMode.ABSOLUTE,
+                            earth.worldwind.geom.Angle.fromDegrees(0.0),
+                            earth.worldwind.geom.Angle.fromDegrees(0.0),
+                            earth.worldwind.geom.Angle.fromDegrees(0.0)
+                        )
 
-                    val centerLat = (originLat + destLat) / 2
-                    val centerLon = (originLon + destLon) / 2
-                    engine.camera.set(
-                        earth.worldwind.geom.Angle.fromDegrees(centerLat), 
-                        earth.worldwind.geom.Angle.fromDegrees(centerLon), 
-                        17_500_000.0,
-                        earth.worldwind.geom.AltitudeMode.ABSOLUTE,
-                        earth.worldwind.geom.Angle.fromDegrees(0.0),
-                        earth.worldwind.geom.Angle.fromDegrees(0.0),
-                        earth.worldwind.geom.Angle.fromDegrees(0.0)
-                    )
+                        setOnTouchListener { view, event ->
+                            try {
+                                when (event.actionMasked) {
+                                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                                    }
+                                    MotionEvent.ACTION_UP -> {
+                                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                                        view.performClick()
 
-                    // Control de gestos para priorizar rotación y selección (Picking)
-                    setOnTouchListener { view, event ->
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                                view.parent?.requestDisallowInterceptTouchEvent(true)
-                            }
-                            MotionEvent.ACTION_UP -> {
-                                view.parent?.requestDisallowInterceptTouchEvent(false)
-                                view.performClick()
-                                
-                                // Ejecutamos la lógica de Picking 3D (Rayo de selección hacia el avión en WorldWind 2.x)
-                                val pickList = pick(event.x, event.y)
-                                val topPicked = pickList.topPickedObject
-                                val pickedObject = topPicked?.userObject
-                                if (pickedObject is Placemark && pickedObject.displayName?.startsWith("bg_") == true) {
-                                    val flightId = pickedObject.displayName!!.removePrefix("bg_")
-                                    onFlightTapped(flightId)
-                                    
-                                    // Auto-Cámara: Movimiento suave hacia el avión seleccionado
-                                    engine.camera.set(
-                                        pickedObject.position.latitude,
-                                        pickedObject.position.longitude,
-                                        3_000_000.0, // Acercamos la cámara al jet
-                                        earth.worldwind.geom.AltitudeMode.ABSOLUTE,
-                                        earth.worldwind.geom.Angle.fromDegrees(0.0),
-                                        earth.worldwind.geom.Angle.fromDegrees(0.0),
-                                        earth.worldwind.geom.Angle.fromDegrees(0.0)
-                                    )
+                                        val pickList = pick(event.x, event.y)
+                                        val topPicked = pickList.topPickedObject
+                                        val pickedObject = topPicked?.userObject
+                                        if (pickedObject is Placemark && pickedObject.displayName?.startsWith("bg_") == true) {
+                                            val flightId = pickedObject.displayName!!.removePrefix("bg_")
+                                            onFlightTapped(flightId)
+
+                                            engine.camera.set(
+                                                pickedObject.position.latitude,
+                                                pickedObject.position.longitude,
+                                                3_000_000.0,
+                                                earth.worldwind.geom.AltitudeMode.ABSOLUTE,
+                                                earth.worldwind.geom.Angle.fromDegrees(0.0),
+                                                earth.worldwind.geom.Angle.fromDegrees(0.0),
+                                                earth.worldwind.geom.Angle.fromDegrees(0.0)
+                                            )
+                                        }
+                                    }
+                                    MotionEvent.ACTION_CANCEL -> {
+                                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                                    }
                                 }
+                                view.onTouchEvent(event)
+                            } catch (e: Throwable) {
+                                Log.e("JetXWorldWind", "ON TOUCH LISTENER EXCEPTION", e)
                             }
-                            MotionEvent.ACTION_CANCEL -> {
-                                view.parent?.requestDisallowInterceptTouchEvent(false)
-                            }
+                            true
                         }
-                        view.onTouchEvent(event)
-                        true
                     }
+                } catch (e: Throwable) {
+                    Log.e("JetXWorldWind", "WORLDWIND FACTORY EXCEPTION", e)
+                    onMapError()
+                    View(ctx)
                 }
             },
-            update = { worldWindow ->
-                val routeLayer = worldWindow.engine.layers.firstOrNull { it.displayName == "RouteLayer" } as? RenderableLayer
-                val badgeLayer = worldWindow.engine.layers.firstOrNull { it.displayName == "Badge3DLayer" } as? RenderableLayer
+            update = { view ->
+                val worldWindow = view as? WorldWindow ?: return@AndroidView
+                try {
+                    Log.d("JetXWorldWind", "Updating WorldWindow layers...")
+                    val routeLayer = worldWindow.engine.layers.firstOrNull { it.displayName == "RouteLayer" } as? RenderableLayer
+                    val badgeLayer = worldWindow.engine.layers.firstOrNull { it.displayName == "Badge3DLayer" } as? RenderableLayer
 
-                routeLayer?.clearRenderables()
-                
-                // A1. Ruta completa simulada (línea punteada/translucida)
-                val fullRoute = Path(listOf(
-                    Position.fromDegrees(originLat, originLon, 0.0),
-                    Position.fromDegrees(destLat, destLon, 0.0)
-                )).apply {
-                    attributes = ShapeAttributes().apply {
-                        outlineColor = WwColor(1.0f, 1.0f, 1.0f, 0.35f)
-                        outlineWidth = 2.5f
-                    }
-                }
-                routeLayer?.addRenderable(fullRoute)
+                    routeLayer?.clearRenderables()
 
-                // Altitud dinámica para que el jet vuele animado sobre la curvatura
-                val altitudeOffset = (distanceKm * 1000.0 * 0.10) + (currentAltitudeMetres * 40.0)
-                val planePos = Position.fromDegrees(currentLat, currentLon, altitudeOffset.coerceIn(300_000.0, 1_500_000.0))
-
-                // A2. Tramo recorrido en vivo (línea celeste brillante que finaliza EXACTAMENTE en la punta del jet)
-                val traveledRoute = Path(listOf(
-                    Position.fromDegrees(originLat, originLon, 0.0),
-                    planePos
-                )).apply {
-                    attributes = ShapeAttributes().apply {
-                        outlineColor = WwColor(0.22f, 0.74f, 0.97f, 1.0f)
-                        outlineWidth = 5.0f
-                    }
-                }
-                routeLayer?.addRenderable(traveledRoute)
-
-                // B. Limpiar y redibujar elementos móviles
-                badgeLayer?.clearRenderables()
-
-                // B1. Texto flotante de la telemetría en vivo (desplazado arriba del jet)
-                val badgeBitmap = createTelemetryPillBitmap(badgeText)
-                val badgePlacemark = Placemark(Position.fromDegrees(currentLat, currentLon, planePos.altitude + 150_000.0)).apply {
-                    attributes = PlacemarkAttributes().apply {
-                        imageSource = ImageSource.fromBitmap(badgeBitmap)
-                        imageScale = 1.0
-                        imageOffset = Offset.bottomCenter()
-                        isDrawLeader = false
-                    }
-                }
-                badgeLayer?.addRenderable(badgePlacemark)
-
-                // B2. Avión 3D del vuelo activo (Animado)
-                val jetFactory = ImageSource.fromBitmap(activeJetBitmap)
-                val jetAngleOffset = 180.0 
-                val finalRotation = (currentBearing + jetAngleOffset) % 360.0
-
-                val jetPlacemark = Placemark(planePos).apply {
-                    attributes = PlacemarkAttributes().apply {
-                        imageSource = jetFactory
-                        imageScale = 1.30
-                        imageOffset = Offset.center()
-                        imageRotation = earth.worldwind.geom.Angle.fromDegrees(finalRotation)
-                        isDrawLeader = false
-                    }
-                }
-                badgeLayer?.addRenderable(jetPlacemark)
-
-                // =========================================================================
-                // C. RENDERIZAR VUELOS DE FONDO ESTÁTICOS (Catálogo VIP Activo Mundial)
-                // =========================================================================
-                backgroundFlights.forEach { bgFlight ->
-                    // Calculamos la posición del avión estático en base a su progreso simulado
-                    val (bLat, bLon) = interpolateGeodesic(
-                        bgFlight.origin.lat, bgFlight.origin.lon, 
-                        bgFlight.dest.lat, bgFlight.dest.lon, 
-                        bgFlight.progress
-                    )
-                    
-                    val bgBearing = calculateBearing(
-                        bgFlight.origin.lat, bgFlight.origin.lon, 
-                        bgFlight.dest.lat, bgFlight.dest.lon
-                    )
-
-                    // C1. Trazar ruta tenue
-                    val bgRoute = Path(listOf(
-                        Position.fromDegrees(bgFlight.origin.lat, bgFlight.origin.lon, 0.0),
-                        Position.fromDegrees(bgFlight.dest.lat, bgFlight.dest.lon, 0.0)
+                    // A1. Ruta completa simulada
+                    val fullRoute = Path(listOf(
+                        Position.fromDegrees(originLat, originLon, 0.0),
+                        Position.fromDegrees(destLat, destLon, 0.0)
                     )).apply {
                         attributes = ShapeAttributes().apply {
-                            // Si es Empty Leg brilla en naranja suave, si no, se ve tenue (Ghost Mode)
-                            outlineColor = if (bgFlight.isEmptyLeg) {
-                                WwColor(0.96f, 0.62f, 0.04f, 0.85f)
-                            } else {
-                                WwColor(1.0f, 1.0f, 1.0f, 0.15f)
-                            }
-                            outlineWidth = if (bgFlight.isEmptyLeg) 3.0f else 1.8f
+                            outlineColor = WwColor(1.0f, 1.0f, 1.0f, 0.35f)
+                            outlineWidth = 2.5f
                         }
                     }
-                    routeLayer?.addRenderable(bgRoute)
+                    routeLayer?.addRenderable(fullRoute)
 
-                    // C2. Añadir Jet estático 
-                    val bgJetPlacemark = Placemark(Position.fromDegrees(bLat, bLon, 380_000.0)).apply {
-                        displayName = "bg_${bgFlight.id}" // Asignamos ID para el Picking 3D
+                    val altitudeOffset = (distanceKm * 1000.0 * 0.10) + (currentAltitudeMetres * 40.0)
+                    val planePos = Position.fromDegrees(currentLat, currentLon, altitudeOffset.coerceIn(300_000.0, 1_500_000.0))
+
+                    // A2. Tramo recorrido en vivo
+                    val traveledRoute = Path(listOf(
+                        Position.fromDegrees(originLat, originLon, 0.0),
+                        planePos
+                    )).apply {
+                        attributes = ShapeAttributes().apply {
+                            outlineColor = WwColor(0.22f, 0.74f, 0.97f, 1.0f)
+                            outlineWidth = 5.0f
+                        }
+                    }
+                    routeLayer?.addRenderable(traveledRoute)
+
+                    // B. Limpiar y redibujar elementos móviles
+                    badgeLayer?.clearRenderables()
+
+                    // B1. Texto flotante de telemetría
+                    val badgeBitmap = badgeCache.getBitmap(badgeText)
+                    val badgePlacemark = Placemark(Position.fromDegrees(currentLat, currentLon, planePos.altitude + 150_000.0)).apply {
                         attributes = PlacemarkAttributes().apply {
-                            imageSource = ImageSource.fromBitmap(staticJetBitmap)
+                            imageSource = ImageSource.fromBitmap(badgeBitmap)
                             imageScale = 1.0
-                            imageOffset = Offset.center()
-                            imageRotation = earth.worldwind.geom.Angle.fromDegrees((bgBearing + 180.0) % 360.0)
-                            // Ghost mode si no es un vuelo vacio
-                            imageColor = if (bgFlight.isEmptyLeg) WwColor(1f, 1f, 1f, 1f) else WwColor(1f, 1f, 1f, 0.4f)
+                            imageOffset = Offset.bottomCenter()
                             isDrawLeader = false
                         }
                     }
-                    badgeLayer?.addRenderable(bgJetPlacemark)
-                }
+                    badgeLayer?.addRenderable(badgePlacemark)
 
-                worldWindow.requestRedraw()
+                    // B2. Avión 3D del vuelo activo
+                    val jetFactory = ImageSource.fromBitmap(activeJetBitmap)
+                    val jetAngleOffset = 180.0
+                    val finalRotation = (currentBearing + jetAngleOffset) % 360.0
+
+                    val jetPlacemark = Placemark(planePos).apply {
+                        attributes = PlacemarkAttributes().apply {
+                            imageSource = jetFactory
+                            imageScale = 1.30
+                            imageOffset = Offset.center()
+                            imageRotation = earth.worldwind.geom.Angle.fromDegrees(finalRotation)
+                            isDrawLeader = false
+                        }
+                    }
+                    badgeLayer?.addRenderable(jetPlacemark)
+
+                    // C. VUELOS DE FONDO ESTÁTICOS
+                    backgroundFlights.forEach { bgFlight ->
+                        val (bLat, bLon) = interpolateGeodesic(
+                            bgFlight.origin.lat, bgFlight.origin.lon,
+                            bgFlight.dest.lat, bgFlight.dest.lon,
+                            bgFlight.progress
+                        )
+
+                        val bgBearing = calculateBearing(
+                            bgFlight.origin.lat, bgFlight.origin.lon,
+                            bgFlight.dest.lat, bgFlight.dest.lon
+                        )
+
+                        val bgRoute = Path(listOf(
+                            Position.fromDegrees(bgFlight.origin.lat, bgFlight.origin.lon, 0.0),
+                            Position.fromDegrees(bgFlight.dest.lat, bgFlight.dest.lon, 0.0)
+                        )).apply {
+                            attributes = ShapeAttributes().apply {
+                                outlineColor = if (bgFlight.isEmptyLeg) {
+                                    WwColor(0.96f, 0.62f, 0.04f, 0.85f)
+                                } else {
+                                    WwColor(1.0f, 1.0f, 1.0f, 0.15f)
+                                }
+                                outlineWidth = if (bgFlight.isEmptyLeg) 3.0f else 1.8f
+                            }
+                        }
+                        routeLayer?.addRenderable(bgRoute)
+
+                        val bgJetPlacemark = Placemark(Position.fromDegrees(bLat, bLon, 380_000.0)).apply {
+                            displayName = "bg_${bgFlight.id}"
+                            attributes = PlacemarkAttributes().apply {
+                                imageSource = ImageSource.fromBitmap(staticJetBitmap)
+                                imageScale = 1.0
+                                imageOffset = Offset.center()
+                                imageRotation = earth.worldwind.geom.Angle.fromDegrees((bgBearing + 180.0) % 360.0)
+                                imageColor = if (bgFlight.isEmptyLeg) WwColor(1f, 1f, 1f, 1f) else WwColor(1f, 1f, 1f, 0.4f)
+                                isDrawLeader = false
+                            }
+                        }
+                        badgeLayer?.addRenderable(bgJetPlacemark)
+                    }
+
+                    worldWindow.requestRedraw()
+                } catch (e: Throwable) {
+                    Log.e("JetXWorldWind", "UPDATE EXCEPTION", e)
+                }
             }
         )
     }
 }
 
-/**
- * Dibuja una cápsula flotante VIP de alto contraste para WorldWind
- */
+private class BadgeBitmapCache {
+    private var lastText: String = ""
+    private var currentBitmap: Bitmap? = null
+
+    fun getBitmap(text: String): Bitmap {
+        if (text == lastText && currentBitmap != null && !currentBitmap!!.isRecycled) {
+            return currentBitmap!!
+        }
+        currentBitmap?.recycle()
+        lastText = text
+        currentBitmap = createTelemetryPillBitmap(text)
+        return currentBitmap!!
+    }
+
+    fun clear() {
+        currentBitmap?.recycle()
+        currentBitmap = null
+        lastText = ""
+    }
+}
+
+private fun createFallbackJetBitmap(size: Int): Bitmap {
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val center = size / 2f
+
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.FILL
+    }
+
+    val path = android.graphics.Path().apply {
+        moveTo(center, center - size * 0.4f)
+        lineTo(center + size * 0.35f, center + size * 0.35f)
+        lineTo(center, center + size * 0.2f)
+        lineTo(center - size * 0.35f, center + size * 0.35f)
+        close()
+    }
+    canvas.drawPath(path, paint)
+    return bitmap
+}
+
 private fun createTelemetryPillBitmap(text: String): Bitmap {
-    val density = 3f // Escala para nitidez en pantallas de alta resolución
+    val density = 3f
     val paddingHorizontal = 18f * density
     val paddingVertical = 9f * density
     val fontSize = 13f * density
@@ -273,8 +351,8 @@ private fun createTelemetryPillBitmap(text: String): Bitmap {
     val textBounds = android.graphics.Rect()
     textPaint.getTextBounds(text, 0, text.length, textBounds)
 
-    val width = (textBounds.width() + (paddingHorizontal * 2)).toInt()
-    val height = (textBounds.height() + (paddingVertical * 2.2f)).toInt()
+    val width = (textBounds.width() + (paddingHorizontal * 2)).toInt().coerceAtLeast(1)
+    val height = (textBounds.height() + (paddingVertical * 2.2f)).toInt().coerceAtLeast(1)
 
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -282,14 +360,12 @@ private fun createTelemetryPillBitmap(text: String): Bitmap {
     val rect = RectF(2f, 2f, width - 2f, height - 2f)
     val cornerRadius = height / 2f
 
-    // 1. Fondo completamente transparente
     val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.TRANSPARENT
         style = Paint.Style.FILL
     }
     canvas.drawRoundRect(rect, cornerRadius, cornerRadius, bgPaint)
 
-    // 2. Texto centrado con sombra
     textPaint.setShadowLayer(5f * density, 0f, 2f * density, android.graphics.Color.BLACK)
     val textY = (height / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
     canvas.drawText(text, width / 2f, textY, textPaint)

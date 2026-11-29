@@ -2,13 +2,16 @@ package com.example.jetx.presentation.screen.register
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jetx.data.repository.AuthRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class RegisterViewModel : ViewModel() {
+class RegisterViewModel(
+    private val authRepository: AuthRepositoryImpl = AuthRepositoryImpl()
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
@@ -56,13 +59,32 @@ class RegisterViewModel : ViewModel() {
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            try {
-                kotlinx.coroutines.delay(1000)
-                _uiState.update { it.copy(isLoading = false, isSuccess = true) }
-                onSuccess()
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage ?: "Error al registrar") }
-            }
+            val result = authRepository.register(
+                email = s.email,
+                password = s.password,
+                firstName = s.firstName,
+                lastName = s.lastName,
+                phoneNumber = "${s.countryCode}${s.phoneNumber}",
+                country = s.country,
+                city = s.city,
+                address = s.address,
+                passportNumber = s.passportNumber
+            )
+
+            result.fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isLoading = false, isSuccess = true) }
+                    onSuccess()
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = e.localizedMessage ?: "Error al registrar"
+                        )
+                    }
+                }
+            )
         }
     }
 }

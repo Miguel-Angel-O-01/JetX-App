@@ -2,6 +2,7 @@ package com.example.jetx.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -52,8 +53,8 @@ fun DestinationCard(
                     colors = listOf(Color(0xFF1E293B), Color(0xFF0F172A))
                 )
             )
-            // Aquí puedes agregar la imagen de fondo con Image(...) cuando agregues los Drawables
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+            .clickable { onClick() }
             .padding(14.dp),
         contentAlignment = Alignment.BottomStart
     ) {
@@ -96,8 +97,8 @@ fun EventCard(
                     colors = listOf(Color(0xFF1C1917), Color(0xFF292524))
                 )
             )
-            // Aquí puedes agregar la imagen temática (F1, Davos, Arte)
             .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.25f), RoundedCornerShape(22.dp))
+            .clickable { onClick() }
             .padding(16.dp)
     ) {
         Column(
@@ -148,6 +149,7 @@ fun ServiceCard(
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFF111827))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+            .clickable { onClick() }
             .padding(14.dp)
     ) {
         Column(

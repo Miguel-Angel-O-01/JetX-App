@@ -39,6 +39,7 @@ import com.example.jetx.presentation.theme.JetXTheme
 @Composable
 fun RegisterScreen(
     onNavigateBack: () -> Unit = {},
+    onNavigateToLogin: () -> Unit = onNavigateBack,
     onRegisterSuccess: () -> Unit = {},
     viewModel: RegisterViewModel = viewModel()
 ) {
@@ -60,7 +61,7 @@ fun RegisterScreen(
         onDismissPoliciesModal = viewModel::onDismissPoliciesModal,
         onAcceptPoliciesFromModal = viewModel::onAcceptPoliciesFromModal,
         onRegisterClick = { viewModel.registerUser(onSuccess = onRegisterSuccess) },
-        onNavigateBack = onNavigateBack
+        onNavigateBack = onNavigateToLogin
     )
 }
 

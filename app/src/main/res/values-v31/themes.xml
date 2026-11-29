@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.JetX" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Fondo negro de la SplashScreen -->
+        <item name="android:windowSplashScreenBackground">#050505</item>
+
+        <!-- Apunta directo al archivo de la silueta en drawable -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_jet_icon</item>
+    </style>
+</resources>

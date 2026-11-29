@@ -42,12 +42,13 @@ data class BookingUiState(
     val outsideTempCelsius: Double = 15.0,
     val flightMode: String = "CRUISE",
     val isLoading: Boolean = false,
-    
+    val isAirportsLoading: Boolean = false,
+
     // UI Selector & Interacción Multivuelo
     val isSelectorExpanded: Boolean = false,
     val availableAirports: List<Airport> = emptyList(),
     val backgroundFlights: List<FlightRoute> = emptyList(),
-    val selectedBackgroundFlightId: String? = null, // ID del vuelo que tocamos en el mapa
+    val selectedBackgroundFlightId: String? = null,
     val selectedOrigin: Airport = Airport("1", "Miami International", "Miami", "USA", "KMIA", 25.7959, -80.2870),
     val selectedDestination: Airport = Airport("2", "Toluca International", "Toluca", "Mexico", "MMTO", 19.3371, -99.5660)
 )

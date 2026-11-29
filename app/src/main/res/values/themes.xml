@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.JetX" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.JetX" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Opcional para Android < 12: color de la ventana base -->
+        <item name="android:windowBackground">#050505</item>
+    </style>
 </resources>

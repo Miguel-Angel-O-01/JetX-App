@@ -8,10 +8,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CardTravel
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.RoomService
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -21,16 +23,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.jetx.presentation.screen.booking.BookingScreen
 import com.example.jetx.presentation.theme.JetXTheme
 
 enum class BottomNavTab(val label: String, val icon: ImageVector) {
     INICIO("Inicio", Icons.Default.Flight),
-    SERVICIOS("Opciones", Icons.Default.RoomService),
-    ACTIVIDAD("Historial", Icons.Default.CardTravel),
+    SERVICIOS("Opciones", Icons.Default.Widgets),
+    ACTIVIDAD("Historial", Icons.Default.FilterList),
     CUENTA("Cuenta", Icons.Default.Person)
 }
 
@@ -40,15 +41,15 @@ fun JetXFloatingBottomBar(
     onTabSelected: (BottomNavTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Cápsula contenedora principal
+    // Cápsula contenedora principal flotante
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .height(64.dp)
+            .padding(horizontal = 20.dp)
+            .height(72.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF141923).copy(alpha = 0.92f))
-            .padding(horizontal = 8.dp),
+            .background(Color(0xFF1E2124).copy(alpha = 0.94f))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -60,8 +61,8 @@ fun JetXFloatingBottomBar(
                 val isSelected = tab == selectedTab
 
                 val animatedBgColor by animateColorAsState(
-                    targetValue = if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent,
-                    animationSpec = tween(durationMillis = 250),
+                    targetValue = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+                    animationSpec = tween(durationMillis = 200),
                     label = "tab_pill_bg"
                 )
 
@@ -71,37 +72,36 @@ fun JetXFloatingBottomBar(
                     label = "tab_pill_content"
                 )
 
-                // Mini-cápsula activa
+                // Cápsula individual (vertical estilo Uber)
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(26.dp))
                         .background(animatedBgColor)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { onTabSelected(tab) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = animatedContentColor,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
-                        if (isSelected) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = tab.label,
-                                color = animatedContentColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = tab.label,
+                            color = animatedContentColor,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
                     }
                 }
             }
@@ -114,7 +114,11 @@ fun JetXFloatingBottomBar(
 fun JetXFloatingBottomBarPreview() {
     var selectedTab by remember { mutableStateOf(BottomNavTab.INICIO) }
     JetXTheme {
-        Box(modifier = Modifier.padding(16.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
             JetXFloatingBottomBar(
                 selectedTab = selectedTab,
                 onTabSelected = { selectedTab = it }
