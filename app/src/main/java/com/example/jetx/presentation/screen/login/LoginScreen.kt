@@ -37,6 +37,7 @@ import com.example.jetx.presentation.components.JetXButtonVariant
 import com.example.jetx.presentation.components.JetXCapsuleField
 import com.example.jetx.presentation.components.JetXGlassCard
 import com.example.jetx.presentation.components.JetXGlassCardVariant
+import com.example.jetx.presentation.components.JetXHeader
 import com.example.jetx.presentation.components.JetXLoadingOverlay
 import com.example.jetx.presentation.theme.ArchivoBlack
 import com.example.jetx.presentation.theme.JetXTheme
@@ -82,6 +83,7 @@ fun LoginScreenContent(
     onLoginClick: () -> Unit = {},
     onGoogleSignInClick: (String) -> Unit = {},
     onGoogleSignInError: (String) -> Unit = {},
+    onLoginSuccess: () -> Unit = {},
     onNavigateToRegister: () -> Unit = {},
     onNavigateToRecoverPass: () -> Unit = {}
 ) {
@@ -113,13 +115,8 @@ fun LoginScreenContent(
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(id = R.string.login_title),
-                color = Color.White,
-                fontSize = 36.sp,
-                fontFamily = ArchivoBlack,
-                modifier = Modifier.padding(top = 44.dp, bottom = 24.dp)
-            )
+            JetXHeader()
+            Spacer(modifier = Modifier.height(60.dp))
 
             JetXGlassCard(
                 modifier = Modifier

@@ -1,5 +1,7 @@
 package com.example.jetx.domain.model
 
+import androidx.annotation.DrawableRes
+
 data class DestinationItem(
     val id: String,
     val city: String,
@@ -7,7 +9,7 @@ data class DestinationItem(
     val icaoCode: String,
     val estimatedFlightHours: String,
     val recommendedJet: String,
-    val imageResId: Int? = null // Deja null o añade tu R.drawable después
+    @DrawableRes val imageResId: Int? = null
 )
 
 data class EventItem(
@@ -15,13 +17,14 @@ data class EventItem(
     val title: String,
     val subtitle: String,
     val location: String,
-    val tag: String, // Ej: "FÓRMULA 1", "VIP EXCLUSIVE"
-    val imageResId: Int? = null
+    val tag: String,
+    @DrawableRes val imageResId: Int? = null
 )
 
 data class ServiceOptionItem(
     val id: String,
     val title: String,
     val description: String,
-    val tag: String // Ej: "EMPTY LEGS", "CHAUFFEUR"
+    val tag: String,
+    @DrawableRes val imageResId: Int? = null
 )

@@ -26,6 +26,7 @@ import com.example.jetx.R
 import com.example.jetx.presentation.components.JetXButton
 import com.example.jetx.presentation.components.JetXButtonVariant
 import com.example.jetx.presentation.components.JetXGlassCard
+import com.example.jetx.presentation.components.JetXHeader
 import com.example.jetx.presentation.theme.ArchivoBlack
 import com.example.jetx.presentation.theme.JetXTheme
 
@@ -65,13 +66,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Título superior
-            Text(
-                text = "Jet X",
-                fontFamily = ArchivoBlack,
-                fontSize = 36.sp,
-                color = Color.White,
-                modifier = Modifier.padding(top = 16.dp)
-            )
+              JetXHeader()
 
             // Tarjeta translúcida central con los accesos principales
             JetXGlassCard(
@@ -130,9 +125,8 @@ fun BackgroundVideoPlayer(
 ) {
     val context = LocalContext.current
     val isInPreview = androidx.compose.ui.platform.LocalInspectionMode.current
-    
+
     if (isInPreview) {
-        // Placeholder for Android Studio Preview
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -155,9 +149,18 @@ fun BackgroundVideoPlayer(
         }
     }
 
-    DisposableEffect(Unit) {
+    // ==========================================================
+    // CAMBIO AQUÍ: Desacoplar antes de liberar para salida instantánea
+    // ==========================================================
+    DisposableEffect(exoPlayer) {
         onDispose {
-            exoPlayer.release()
+            try {
+                exoPlayer.playWhenReady = false
+                exoPlayer.stop()
+                exoPlayer.release()
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
         }
     }
 

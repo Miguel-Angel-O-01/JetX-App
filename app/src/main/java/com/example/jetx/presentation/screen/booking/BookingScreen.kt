@@ -1,74 +1,91 @@
 package com.example.jetx.presentation.screen.booking
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FlightLand
-import androidx.compose.material.icons.filled.FlightTakeoff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.jetx.R
+import com.example.jetx.data.model.DetailModalData
 import com.example.jetx.domain.model.DestinationItem
 import com.example.jetx.domain.model.EventItem
 import com.example.jetx.domain.model.ServiceOptionItem
 import com.example.jetx.presentation.components.*
-import com.example.jetx.presentation.theme.ArchivoBlack
+import com.example.jetx.presentation.components.booking.FlightHudCard
+import com.example.jetx.presentation.components.booking.GlobeSearchHeader
+import com.example.jetx.presentation.components.booking.JetTierOption
+import com.example.jetx.presentation.components.booking.JetXFlightPlanningSheet
+import com.example.jetx.presentation.screen.ordersummary.OrderSummaryScreen
+import com.example.jetx.presentation.screen.ordersummary.OrderSummaryViewModel
+import com.example.jetx.presentation.theme.JetXTheme
 
 @Composable
 fun BookingScreen(
     onNavigateBack: () -> Unit = {},
+    selectedTab: BottomNavTab = BottomNavTab.INICIO,
+    onTabSelected: (BottomNavTab) -> Unit = {},
     viewModel: BookingViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var currentTab by remember { mutableStateOf(BottomNavTab.INICIO) }
-
-    // Proporción generosa del mapa (65% del alto de la pantalla para máxima fluidez táctil)
     val configuration = LocalConfiguration.current
     val globeHeight = configuration.screenHeightDp.dp * 0.65f
+    var isPlanningSheetOpen by remember { mutableStateOf(false) }
+    var chosenTier by remember { mutableStateOf<JetTierOption?>(null) }
+
+    var selectedDetailItem by remember { mutableStateOf<DetailModalData?>(null) }
+
+    var originInput by remember { mutableStateOf("") }
+    var destinationInput by remember { mutableStateOf("") }
 
     val destinations = remember {
         listOf(
-            DestinationItem("1", "Londres", "Reino Unido", "EGLF", "8h 15m", "Gulfstream G600"),
-            DestinationItem("2", "Nueva York", "Estados Unidos", "KTEB", "2h 45m", "Phenom 300E"),
-            DestinationItem("3", "Singapur", "Singapur", "WSSL", "16h 30m", "Global 7500"),
-            DestinationItem("4", "Dubái", "EAU", "OMDB", "13h 10m", "Citation Longitude")
+            DestinationItem("1", "Londres", "Reino Unido", "EGLF", "8h 15m", "Gulfstream G600", R.drawable.londres),
+            DestinationItem("2", "Nueva York", "Estados Unidos", "KTEB", "2h 45m", "Phenom 300E", R.drawable.new_york),
+            DestinationItem("3", "Singapur", "Singapur", "WSSL", "16h 30m", "Global 7500", R.drawable.singapur),
+            DestinationItem("4", "Dubái", "EAU", "OMDB", "13h 10m", "Citation Longitude", R.drawable.dubai)
         )
     }
 
     val vipEvents = remember {
         listOf(
-            EventItem("e1", "Gran Premio F1 Mónaco", "Aterrizaje en Niza + Transfer en helicóptero", "Mónaco", "FÓRMULA 1"),
-            EventItem("e2", "Art Basel Miami", "Acceso exclusivo FBO Opa-Locka VIP Lounge", "Miami, FL", "ARTE & CULTURA"),
-            EventItem("e3", "World Economic Forum", "Vuelo privado directo a Zúrich + Escolta", "Davos, Suiza", "NEGOCIOS")
+            EventItem("e1", "Gran Premio F1 Mónaco", "Aterrizaje en Niza + transfer en helicóptero", "Mónaco", "FÓRMULA 1", R.drawable.f1_monaco),
+            EventItem("e2", "Art Basel Miami", "Acceso exclusivo FBO Opa-Locka VIP Lounge", "Miami, FL", "ARTE & CULTURA", R.drawable.artbaselcard),
+            EventItem("e3", "World Economic Forum", "Vuelo privado directo a Zúrich + escolta", "Davos, Suiza", "NEGOCIOS", R.drawable.wfecard)
         )
     }
 
     val vipServices = remember {
         listOf(
-            ServiceOptionItem("s1", "Empty Legs VIP", "Ahorra hasta 65% en vuelos de reposicionamiento vacíos.", "TARIFA SMART"),
-            ServiceOptionItem("s2", "Traslado Puerta a Pista", "Mercedes Maybach privado directo a la rampa del FBO.", "CHAUFFEUR"),
-            ServiceOptionItem("s3", "Catering Michelin", "Degustación de caviar y alta gastronomía a bordo.", "GOURMET")
+            ServiceOptionItem(
+                id = "s1",
+                title = "Empty Legs VIP",
+                description = "Ahorra hasta 65% en vuelos de reposicionamiento vacíos.",
+                tag = "TARIFA SMART",
+                imageResId = R.drawable.emptyleg
+            ),
+            ServiceOptionItem(
+                id = "s2",
+                title = "Traslado Puerta a Pista",
+                description = "Mercedes Maybach privado directo a la rampa del FBO.",
+                tag = "CHAUFFEUR",
+                imageResId = R.drawable.trasport_airway
+            ),
+            ServiceOptionItem(
+                id = "s3",
+                title = "Catering Michelin",
+                description = "Degustación de caviar y alta gastronomía a bordo.",
+                tag = "GOURMET",
+                imageResId = R.drawable.catering
+            )
         )
     }
 
@@ -83,264 +100,205 @@ fun BookingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(bottom = 100.dp)
         ) {
-            // ==========================================
-            // SECCIÓN SUPERIOR: GLOBO 3D + BÚSQUEDA INTEGRADA
-            // ==========================================
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(globeHeight)
-                ) {
-                    // 1. LIENZO DEL GLOBO (Fondo interactivo completo)
-                    JetXMap(
-                        originLat = uiState.originLat,
-                        originLon = uiState.originLon,
-                        destLat = uiState.destLat,
-                        destLon = uiState.destLon,
-                        currentLat = uiState.currentLat,
-                        currentLon = uiState.currentLon,
-                        currentBearing = uiState.currentBearing,
-                        currentAltitudeMetres = uiState.currentAltitudeMetres,
-                        outsideTempCelsius = uiState.outsideTempCelsius,
-                        backgroundFlights = uiState.backgroundFlights,
-                        onFlightTapped = { flightId -> viewModel.onFlightTapped(flightId) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    // 2. CAPA SUPERIOR: Encabezado y Cápsula de Búsqueda Flotante
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .padding(top = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Título y Perfil
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Jet X",
-                                fontFamily = ArchivoBlack,
-                                fontSize = 32.sp,
-                                color = Color.White,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.85f))
-                                    .align(Alignment.CenterEnd)
-                                    .clickable { onNavigateBack() }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Cápsula "¿A dónde vas?" integrada sobre el globo
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFF1E2430).copy(alpha = 0.80f))
-                                .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
-                                .clickable { viewModel.toggleSelectorExpanded() }
-                                .padding(horizontal = 20.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.FlightTakeoff,
-                                        contentDescription = null,
-                                        tint = Color(0xFF38BDF8),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = if (uiState.isSelectorExpanded) {
-                                            "${uiState.selectedOrigin.icaoCode} ➔ ${uiState.selectedDestination.icaoCode}"
-                                        } else {
-                                            "¿A dónde vas?"
-                                        },
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
-                                    )
-                                }
-                                Text(
-                                    text = if (uiState.isSelectorExpanded) "Cerrar" else "Buscar",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF38BDF8)
-                                )
-                            }
-                        }
-
-                        // Selector desplegable hacia abajo (sin recortar el globo)
-                        AnimatedVisibility(
-                            visible = uiState.isSelectorExpanded,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Color(0xFF141923).copy(alpha = 0.94f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
-                                    .padding(14.dp)
-                            ) {
-                                Text(
-                                    text = "Selecciona un destino:",
-                                    fontSize = 12.sp,
-                                    color = Color.LightGray,
-                                    modifier = Modifier.padding(bottom = 6.dp)
-                                )
-                                uiState.availableAirports.forEach { airport ->
-                                    if (airport.icaoCode != uiState.selectedOrigin.icaoCode) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { viewModel.selectDestination(airport) }
-                                                .padding(vertical = 8.dp, horizontal = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.FlightLand,
-                                                contentDescription = null,
-                                                tint = Color(0xFF38BDF8),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Column {
-                                                Text(
-                                                    text = "${airport.city} (${airport.icaoCode})",
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 13.sp
-                                                )
-                                                Text(
-                                                    text = airport.name,
-                                                    color = Color.Gray,
-                                                    fontSize = 10.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                GlobeSearchHeader(
+                    uiState = uiState,
+                    globeHeight = globeHeight,
+                    originInput = originInput,
+                    destinationInput = destinationInput,
+                    onOpenPlanningSheet = { isPlanningSheetOpen = true },
+                    onFlightTapped = { flightId -> viewModel.onFlightTapped(flightId) }
+                )
                 Spacer(modifier = Modifier.height(20.dp))
             }
 
-            // ==========================================
-            // HUD DE VUELO DE FONDO (Interactivo)
-            // ==========================================
             if (uiState.selectedBackgroundFlightId != null) {
                 item {
                     val tappedFlight = uiState.backgroundFlights.find { it.id == uiState.selectedBackgroundFlightId }
                     if (tappedFlight != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFF1E2430).copy(alpha = 0.95f))
-                                .border(1.dp, if (tappedFlight.isEmptyLeg) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.15f), RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (tappedFlight.isEmptyLeg) "✨ EMPTY LEG VIP" else "VUELO EN CURSO",
-                                        color = if (tappedFlight.isEmptyLeg) Color(0xFFFBBF24) else Color.Gray,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "✕",
-                                        color = Color.White,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.clickable { viewModel.dismissFlightHud() }
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "${tappedFlight.origin.icaoCode} ➔ ${tappedFlight.dest.icaoCode}",
-                                    color = Color.White,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${tappedFlight.origin.city} to ${tappedFlight.dest.city}",
-                                    color = Color.LightGray,
-                                    fontSize = 13.sp
-                                )
-                                Spacer(modifier = Modifier.height(14.dp))
-                                JetXButton(
-                                    text = if (tappedFlight.isEmptyLeg) "Reservar con 65% OFF" else "Ver detalles del vuelo",
-                                    onClick = { /* Acción para reservar */ },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    variant = if (tappedFlight.isEmptyLeg) JetXButtonVariant.PRIMARY else JetXButtonVariant.SECONDARY
-                                )
-                            }
-                        }
+                        FlightHudCard(
+                            flight = tappedFlight,
+                            onDismiss = { viewModel.dismissFlightHud() },
+                            onActionClick = { }
+                        )
                         Spacer(modifier = Modifier.height(20.dp))
                     }
                 }
             }
 
-            // ==========================================
-            // SECCIONES DEL CATÁLOGO VIP (Scroll vertical)
-            // ==========================================
             item {
-                DestinationsSection(destinations = destinations)
-                Spacer(modifier = Modifier.height(28.dp))
-            }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = (-20).dp)
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(Color(0xFF050505))
+                        .border(
+                            width = 1.dp,
+                            color = Color.White.copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                        )
+                        .padding(top = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(40.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.28f))
+                        )
 
-            item {
-                VipEventsSection(events = vipEvents)
-                Spacer(modifier = Modifier.height(28.dp))
-            }
+                        Spacer(modifier = Modifier.height(18.dp))
 
-            item {
-                VipServicesSection(services = vipServices)
-                Spacer(modifier = Modifier.height(20.dp))
+                        DestinationsSection(
+                            destinations = destinations,
+                            onDestinationClick = { item ->
+                                selectedDetailItem = DetailModalData(
+                                    categoryTitle = "Destinos",
+                                    title = "${item.city}, ${item.country}",
+                                    subtitle = "Terminal FBO: ${item.icaoCode} • Tiempo: ${item.estimatedFlightHours}",
+                                    description = "Conexión directa sin esperas comerciales hacia la terminal privada de ${item.city}. Manejo VIP de equipaje, rampa directa y acceso exclusivo a salas ejecutivas.",
+                                    specifications = listOf(
+                                        "Aeronave sugerida" to item.recommendedJet,
+                                        "Tiempo estimado" to item.estimatedFlightHours,
+                                        "Código ICAO" to item.icaoCode,
+                                        "Aduana" to "FBO Express Prioritario"
+                                    ),
+                                    actionButtonText = "Configurar vuelo a ${item.city}",
+                                    imageResId = item.imageResId
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(28.dp))
+
+                        VipEventsSection(
+                            events = vipEvents,
+                            onEventClick = { event ->
+                                selectedDetailItem = DetailModalData(
+                                    categoryTitle = "Eventos",
+                                    title = event.title,
+                                    subtitle = "${event.location} • ${event.tag}",
+                                    description = "${event.subtitle}. Slot de aterrizaje prioritario reservado y logística aérea/terrestre directamente en el recinto.",
+                                    specifications = listOf(
+                                        "Categoría" to event.tag,
+                                        "Ubicación" to event.location,
+                                        "Acceso" to "VIP Pass & Helipuerto"
+                                    ),
+                                    actionButtonText = "Reservar acceso",
+                                    imageResId = event.imageResId
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(28.dp))
+
+                        VipServicesSection(
+                            services = vipServices,
+                            onServiceClick = { service ->
+                                selectedDetailItem = DetailModalData(
+                                    categoryTitle = "Servicios",
+                                    title = service.title,
+                                    subtitle = service.tag,
+                                    description = "${service.description} Concierge dedicado disponible las 24 horas para personalizar su experiencia a bordo.",
+                                    specifications = listOf(
+                                        "Modalidad" to service.tag,
+                                        "Disponibilidad" to "Inmediata / On-Demand"
+                                    ),
+                                    actionButtonText = "Añadir a mi itinerario",
+                                    imageResId = service.imageResId
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+                }
             }
         }
 
-        // ==========================================
-        // BARRA DE NAVEGACIÓN FLOTANTE (Fixed Bottom)
-        // ==========================================
         JetXFloatingBottomBar(
-            selectedTab = currentTab,
-            onTabSelected = { currentTab = it },
+            selectedTab = selectedTab,
+            onTabSelected = onTabSelected,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = 12.dp)
         )
+
+        selectedDetailItem?.let { modalData ->
+            JetXDetailModal(
+                data = modalData,
+                onDismiss = { selectedDetailItem = null },
+                onActionClick = { }
+            )
+        }
+
+        if (isPlanningSheetOpen) {
+            JetXFlightPlanningSheet(
+                originText = originInput,
+                destinationText = destinationInput,
+                availableAirports = uiState.availableAirports,
+                onOriginChange = { originInput = it },
+                onDestinationChange = { destinationInput = it },
+                onSelectOriginAirport = { airport ->
+                    originInput = "${airport.city.take(14)} (${airport.icaoCode})"
+                    viewModel.selectOrigin(airport)
+                },
+                onSelectDestinationAirport = { airport ->
+                    destinationInput = "${airport.city.take(14)} (${airport.icaoCode})"
+                    viewModel.selectDestination(airport)
+                },
+                onSwapDestinations = {
+                    val temp = originInput
+                    originInput = destinationInput
+                    destinationInput = temp
+                    viewModel.swapOriginAndDestination()
+                },
+                onSelectTier = { selectedTier ->
+                    chosenTier = selectedTier
+                    isPlanningSheetOpen = false
+                },
+                onDismiss = { isPlanningSheetOpen = false }
+            )
+        }
+
+        chosenTier?.let { tier ->
+            val summaryViewModel = remember(
+                tier.id,
+                uiState.selectedOrigin.id,
+                uiState.selectedDestination.id
+            ) {
+                OrderSummaryViewModel(
+                    origin = uiState.selectedOrigin,
+                    destination = uiState.selectedDestination,
+                    selectedTier = tier
+                )
+            }
+            val summaryState by summaryViewModel.uiState.collectAsState()
+
+            OrderSummaryScreen(
+                uiState = summaryState,
+                aircraftBannerRes = R.drawable.g600,
+                onBack = { chosenTier = null },
+                onIncrementPassengers = summaryViewModel::incrementPassengers,
+                onDecrementPassengers = summaryViewModel::decrementPassengers,
+                onConfirmOrder = {
+                     summaryViewModel.confirmOrder()
+                }
+            )
+        }
     }
 }
 
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Preview(showBackground = true)
 @Composable
 fun BookingScreenPreview() {
-    com.example.jetx.presentation.theme.JetXTheme {
+    JetXTheme {
         BookingScreen()
     }
 }
