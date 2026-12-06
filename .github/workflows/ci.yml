@@ -24,4 +24,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Ejecutar pruebas unitarias locales
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         run: ./gradlew testDebugUnitTest
